@@ -255,8 +255,16 @@ if(!part||part==='menu'){
   await click(.347,.293);ok('click on a character opens the song menu',ride.state===3&&V('StartGroup',2868)===17&&V('StartGroup',4488)===0,`state ${ride.state}, character ${V('StartGroup',2868)}, league ${V('StartGroup',4488)}`);
   await click(.5,.834); // Continue in the help window that follows the tutorial
   await click(.236,.374);await click(.194,.449);ok('folders of the soundtrack open',/Portal/.test(T('FileBrowser.cgr',22))&&V('FileBrowser.cgr',169)===13,`${T('FileBrowser.cgr',22)} ${V('FileBrowser.cgr',169)} files`);
+  {const {nativeRate}=await import('../src/bass.js'),tag=n=>[73,68,51,4,0,0,0,0,0,n,...Array(n).fill(0)],two=new Uint8Array([...tag(20),...tag(30).fill(0xff,20,22).fill(0xe3,21,22),0xff,0xfb,0x90,0x64,...Array(400).fill(0)]);
+    ok('sample rate is found behind two ID3 tags',nativeRate(two.buffer)===44100,String(nativeRate(two.buffer)))}
+  // Songs can also be added on the character screen, before the song menu was ever open, and again after going back to it.
+  {const r=new Ride(document.createElement('canvas'),{root:'../',store:null});await r.load();const go=async n=>{for(let i=0;i<n;i++)r.step(1/30,false)},list=()=>r.rt.str(r.node('FileBrowser.cgr',1095));await go(30);const from=r.state;r.addSongs([new File(['x'],'First.mp3')]);await go(60);const a=list();
+    r.node('StartGroup',855).v=2;await go(60);const back=r.state;r.addSongs([new File(['x'],'Next.wma')]);await go(60);
+    ok('songs added on the character screen show in My Music',from===2&&back===2&&a==='First.mp3\r\n'&&list()==='First.mp3\r\nNext.wma\r\n',JSON.stringify([from,a,back,list()]));r.bass.free()}
   const demo=await(await fetch('../assets/demo.ogg')).blob(),n=ride.addSongs([new File([demo],'My Song.ogg'),new File(['x'],'notes.txt'),new File(['no music'],'Broken.mp3')]);await run(5);
+  {const p='C:\\Music\\My Song.ogg',size=ride.drive.file(p).size;ok('a different song with the same name gets a number',ride.drive.free(p,size+1)==='C:\\Music\\My Song (2).ogg'&&ride.drive.free(p,size)===p)}
   ok('added songs show in My Music',n===2&&T('FileBrowser.cgr',1095)==='Broken.mp3\r\nMy Song.ogg\r\n',JSON.stringify(T('FileBrowser.cgr',1095)));
+  {const {songName}=await import('../src/files.js'),l=[songName(new File(['x'],'Song',{type:'audio/mpeg'})),songName(new File(['x'],'Song.WMA')),songName(new File(['x'],'note',{type:'text/plain'}))];ok('a song without an extension is known by its type',l[0]==='Song.mp3'&&l[1]==='Song.WMA'&&l[2]===null,l.join())}
   let bad='';ride.onError=(e,name)=>{bad=name};await click(.236,.374);ok('an unreadable file returns to the song menu',bad==='Broken.mp3'&&ride.state===3,`${bad}, state ${ride.state}`);
   await click(.236,.399);await run(3000,()=>V('StartGroup',2010)>=36);await run(40);
   ok('original loading screen builds the track',ride.state===4&&V('Highway.cgr',931)===8&&V('Highway.cgr',65)>2000,`state ${ride.state}, ${V('Highway.cgr',65)} rings, stage ${V('StartGroup',2010)}, song ${ride.name}`);

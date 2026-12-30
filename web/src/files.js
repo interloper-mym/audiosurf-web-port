@@ -1,14 +1,21 @@
 // Files for the original song menu. The browser cannot show the real disk, so the game sees a small virtual one:
 // the songs that the user has added, and the music that came with the game.
 export const INSTALL='C:\\Audiosurf\\',MUSIC='C:\\Music',HOME={'my music':MUSIC,desktop:'C:\\Desktop',personal:'C:\\Documents'};
-export const TYPES=/\.(mp3|ogg|flac|wav|m4a|aac|mp4|wma|alac)$/i;
+// The game lists the first seven. The others are formats that browsers can read too.
+const KNOWN=['mp3','ogg','flac','wav','m4a','wma','m3u'],MORE=['aac','mp4','m4b','oga','opus','webm','weba','mka'];
+export const TYPES=new RegExp(`\\.(${[...KNOWN,...MORE].filter(e=>e!=='m3u').join('|')})$`,'i'),LISTED=','+MORE.join(',');
 // The game writes some paths with double backslashes, some relative to its own folder.
 export const plain=p=>{let s=p.replace(/[\\/]+/g,'\\').replace(/\\$/,'');if(!/^[a-z]:/i.test(s))s=INSTALL+s;return s};
 const key=p=>plain(p).toLowerCase();
+// Files from online folders can come without an extension. The type then tells what they are, and the game needs an extension to list them.
+const KINDS={'audio/mpeg':'mp3','audio/mp3':'mp3','audio/ogg':'ogg','audio/flac':'flac','audio/x-flac':'flac','audio/wav':'wav','audio/x-wav':'wav','audio/mp4':'m4a','audio/x-m4a':'m4a','audio/aac':'aac','audio/x-ms-wma':'wma','audio/webm':'weba','audio/opus':'opus'};
+export const songName=f=>{const n=f.webkitRelativePath||f.name,k=KINDS[(f.type||'').split(';')[0].toLowerCase()];return TYPES.test(n)?n:k?`${n}.${k}`:null};
 export class Drive{
   constructor(){this.files=new Map();this.texts=new Map();for(const f of Object.values(HOME))this.folder(f)}
   // get: returns the bytes of the file, now or later.
   add(path,size,get){this.files.set(key(path),{path:plain(path),size,get})}
+  // Two songs from different folders can have the same name: the second gets a number, unless it is the same file again.
+  free(path,size){let p=path;for(let i=2;this.files.has(key(p))&&this.files.get(key(p)).size!==size;i++)p=path.replace(/(\.[^.\\]*)?$/,` (${i})$1`);return p}
   addText(path,text){this.texts.set(key(path),text)}
   folder(path){this.files.set(key(path),{path:plain(path),folder:true})}
   file(path){const f=this.files.get(key(path));return f&&!f.folder?f:null}

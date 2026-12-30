@@ -36,6 +36,10 @@ Put this repository in a folder next to the game folder, so that `../Audiosurf f
 
 `node tools/fullscreen_check.mjs` checks the real page, with stand-ins for fullscreen and mouse capture.
 
+## Music formats
+
+The browser reads MP3, OGG, FLAC, WAV, M4A, AAC, OPUS and WEBM. WMA 1 and 2 are read by `web/src/wma.js`, a JavaScript version of the decoder in FFmpeg 7.1. That file and `web/src/wmadata.js` are under the GNU LGPL 2.1 or later: see `LICENSE-wma.txt`. Copy-protected songs, WMA Pro, WMA Lossless and WMA Voice are not supported.
+
 ## Not ported
 
 Audiosurf Radio, online scoreboards and the colour post-processing option.

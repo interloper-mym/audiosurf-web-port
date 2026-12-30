@@ -1,5 +1,5 @@
 // Loads the original graphs, builds the track for a song, and runs the original player, camera and render graphs each frame.
-import {Runtime} from './runtime.js';import {installVideo} from './video.js';import {install} from './plugins.js';import {installDrawing} from './draw.js';import {Device} from './device.js';import {installBass,decode,readTags} from './bass.js';import {installInput} from './input.js';import {installFiles,plain,INSTALL,MUSIC,TYPES} from './files.js';
+import {Runtime} from './runtime.js';import {installVideo} from './video.js';import {install} from './plugins.js';import {installDrawing} from './draw.js';import {Device} from './device.js';import {installBass,decode,readTags} from './bass.js';import {installInput} from './input.js';import {installFiles,plain,INSTALL,MUSIC,LISTED,songName} from './files.js';
 const SAMPLES=43.06640625; // analysis samples per second
 // Start-of-song resets, in the order of the original Do_Gameplay (StartGroup #19). Menus, replays and online parts are left out.
 const RESET=[['StartGroup',5654],['StatCollector',345],['TutorialOverlord',1389],['XX_Camera',182],['PlayerLevel',2],['StartGroup',382],['StartGroup',397],['MileMarkers',9],['Rocket',58],['Puzzle',781],['CollectionGates',37],['TrafficCommander',53],['XX_gui',2911],['RenderCommon',3291],['StartGroup',4263],['SpecialP_Overlord',183],['QuestionBoxOverlord',122],['CombatOverlord',196],['StartGroup',4317],['EraserEffect',46],['MoneyFloaterCommander',208],['GrenadeManager',44],['XX_gui',4294],['XX_Sounds',191],['StatCollector',1156],['Player',971],['SpecialPurpose',12]];
@@ -14,8 +14,10 @@ const BESTS='audiosurf.personalBests',SAVES='audiosurf.full.saved.',MENU=2,SONGS
 // Other groups that the original saves the same way: the player's progress and choices, and the list of recent songs.
 const KEEP=['SavedConstants.cgr','QuickPicks.cgr'];
 const MENU_MUSIC=['Circuit_Breakdown.ogg','Circuit_Breakdown_alternate_loop.ogg'];
+// A page inside a preview, such as the one on the Dropbox website, may not store anything.
+const storage=()=>{try{return globalThis.localStorage}catch(e){console.error('Nothing can be saved here',e);return null}};
 export class Ride{
-  constructor(canvas,{root='./',samples,store=globalThis.localStorage}={}){this.root=root;this.store=store;this.canvas=canvas;this.device=new Device(canvas,{base:root+'assets/',samples});this.files=new Map();this.rt=new Runtime();install(this.rt,{files:this.files});installDrawing(this.rt,this.device);this.bass=installBass(this.rt);this.input=installInput(this.rt);this.drive=installFiles(this.rt);installVideo(this.rt,{url:f=>{const u=`${root}assets/video/${f}`;return globalThis.packedURL?.(u)??u},volume:()=>this.bass.master});this.time=0}
+  constructor(canvas,{root='./',samples,store=storage()}={}){this.root=root;this.store=store;this.canvas=canvas;this.device=new Device(canvas,{base:root+'assets/',samples});this.files=new Map();this.rt=new Runtime();install(this.rt,{files:this.files});installDrawing(this.rt,this.device);this.bass=installBass(this.rt);this.input=installInput(this.rt);this.drive=installFiles(this.rt);installVideo(this.rt,{url:f=>{const u=`${root}assets/video/${f}`;return globalThis.packedURL?.(u)??u},volume:()=>this.bass.master});this.time=0}
   node(pool,id){return this.rt.r(this.rt.pools.get(pool.toLowerCase()).nodes.get(id))}
   async load(progress=()=>{}){
     this.rt.store=this.store;
@@ -28,7 +30,8 @@ export class Ride{
     this.bass.load=async p=>{const r=await fetch(this.root+'assets/'+p.split('\\').map(encodeURIComponent).join('/'));return r.ok?r.arrayBuffer():null}; // the game asks for a few files that it does not have
     this.loadBests();this.node('SavedConstants.cgr',19).v=2;this.loadSaves(); // full detail, unless the player chose otherwise
     const S=i=>this.node('StartGroup',i);S(6259).kids=[];S(6259).v=0;S(3226).v=0; // no online scoreboard, no login: the game's own offline mode
-    this.rt.setStr(S(4665),INSTALL);this.drive.addText(INSTALL+'options.ini',await get('assets/options.ini','text'));
+    this.rt.setStr(S(4665),INSTALL);{const n=this.node('FileBrowser.cgr',1295);this.rt.setStr(n,this.rt.str(n)+LISTED)} // file types in the song menu
+    this.drive.addText(INSTALL+'options.ini',await get('assets/options.ini','text'));
     for(const [path,size] of await get('assets/music.json','json')){const u=this.root+'assets/'+path.split('\\').map(encodeURIComponent).join('/');this.drive.add(path,size,async()=>{const r=await fetch(u);if(!r.ok)throw Error(`${path}: HTTP ${r.status}`);return r.arrayBuffer()})}
     await Promise.all(MENU_MUSIC.map(async f=>{const p='laddermusic\\'+f;this.bass.add(p,await decode(await this.drive.file(p).get()))}));
     this.rt.nextFrame(0,0);this.rt.call(this.node('XX_Sounds.cgr',110))}                 // load the chosen sound scheme
@@ -137,10 +140,11 @@ export class Ride{
     return true}
   // Put the user's songs in the game's My Music folder and show that folder.
   addSongs(files){
-    const l=[...files].filter(f=>TYPES.test(f.name));for(const f of l)this.drive.add(`${MUSIC}\\${f.webkitRelativePath?.replaceAll('/','\\')||f.name}`,f.size,()=>f.arrayBuffer());
+    const l=[...files].filter(songName);for(const f of l)this.drive.add(this.drive.free(`${MUSIC}\\${songName(f).replaceAll('/','\\')}`,f.size),f.size,()=>f.arrayBuffer());
     if(l.length&&[MENU,SONGS].includes(this.state))this.showMusic();return l.length}
   showMusic(){
     const rt=this.rt,F=i=>this.node('FileBrowser.cgr',i);rt.nextFrame(0,0);this.node('StartGroup',855).v=SONGS;this.node('SongSelector.cgr',7).v=1;
+    rt.call(F(241)); // on its first opening the menu goes to its top level: do that now, or it would leave the folder again
     F(747).v=0;F(813).v=0;F(662).v=0;F(383).v=1;rt.setStr(F(22),MUSIC.replaceAll('\\','\\\\')+'\\\\');rt.call(F(472))}
   get emptyFolder(){const F=i=>this.node('FileBrowser.cgr',i).v;return this.state===SONGS&&F(383)>0&&!F(168)&&!F(169)&&!F(813)}
   // Leave the ride for the song menu, as the original does from its results screen.

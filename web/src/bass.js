@@ -1,6 +1,7 @@
 // The BASS sound library as the game uses it, on Web Audio: one stream at a time, either decoding (analysis) or playing.
 import {spectrum} from './analyse.js';
 import {plain} from './files.js';
+import {isAsf,readAsf,decodeWma} from './wma.js';
 const f32=Math.fround,BLOCK=1024,same=p=>plain(p).toLowerCase(); // one name for every way to write a path
 // Sample rate stored in the file. The game analyses songs at their own rate, but browsers convert to the rate they are asked for.
 export function nativeRate(buf){
@@ -8,16 +9,19 @@ export function nativeRate(buf){
   if(tag(0,'RIFF')){for(let o=12;o+16<n;o+=8+d.getUint32(o+4,true)+(d.getUint32(o+4,true)&1))if(tag(o,'fmt '))return d.getUint32(o+12,true)}
   if(tag(0,'fLaC'))return d.getUint32(18)>>>12;
   if(tag(0,'OggS')){const o=27+d.getUint8(26);if(tag(o+1,'vorbis'))return d.getUint32(o+12,true);if(tag(o,'OpusHead'))return 48000}
-  let o=0;if(tag(0,'ID3'))o=10+(d.getUint8(6)<<21|d.getUint8(7)<<14|d.getUint8(8)<<7|d.getUint8(9));
+  let o=0;while(tag(o,'ID3')&&o+10<n)o+=10+(d.getUint8(o+6)<<21|d.getUint8(o+7)<<14|d.getUint8(o+8)<<7|d.getUint8(o+9))+(d.getUint8(o+5)&16?10:0); // some files have more than one tag
   for(const end=Math.min(n-3,o+65536);o<end;o++){const h=d.getUint8(o)<<16|d.getUint8(o+1)<<8|d.getUint8(o+2),v=h>>11&3,r=(h&0xff)>>2&3;
     if(h>>13===0x7ff&&v!==1&&(h>>9&3)===1&&r!==3&&(h>>4&15)!==15)return [44100,48000,32000][r]/(v===3?1:v===2?2:4)}
   return 44100}
 // Decode a music file to an AudioBuffer at its own rate.
 export async function decode(buf){
+  if(!buf.byteLength)throw Error('the file is empty. If it is in Dropbox or another online folder, download it to this computer first');
+  if(isAsf(buf)){const w=await decodeWma(buf),b=new AudioBuffer({length:w.channels[0].length,numberOfChannels:w.channels.length,sampleRate:w.rate});w.channels.forEach((c,i)=>b.copyToChannel(c,i));return b} // browsers cannot read WMA
   const rate=nativeRate(buf),ok=rate>=8000&&rate<=96000?rate:44100;
   return new OfflineAudioContext(2,1,ok).decodeAudioData(buf.slice(0))}
 // Artist and title from ID3v2, ID3v1 or Vorbis comments.
 export function readTags(buf){
+  if(isAsf(buf)){const {title,artist}=readAsf(buf);return {title,artist}}
   const b=new Uint8Array(buf),d=new DataView(buf),n=b.length,o={},at=(i,s)=>i>=0&&i+s.length<=n&&[...s].every((c,j)=>b[i+j]===c.charCodeAt(0)),txt=(i,e,enc)=>new TextDecoder(enc).decode(b.subarray(i,Math.min(n,e))).split('\0')[0].trim();
   if(at(0,'ID3')){
     const v=b[3],syn=i=>(b[i]&127)<<21|(b[i+1]&127)<<14|(b[i+2]&127)<<7|b[i+3]&127,end=Math.min(n,10+syn(6)),h=v===2?6:10;let i=10;if(b[5]&64&&v>2)i+=v===4?syn(10):4+d.getUint32(10);
