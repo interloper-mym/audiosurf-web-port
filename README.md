@@ -8,7 +8,6 @@ Port by mym, Phaaze Games.
 
 Download `Audiosurf.html` (91 MB) and open it in a browser. It needs no server and no other files. Add your own music in the game.
 
-Published with the permission of the developers of Audiosurf. The Orange Box soundtrack and one song by Victims of Science are not included.
 
 ## Source
 
