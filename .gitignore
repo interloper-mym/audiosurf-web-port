@@ -1,0 +1,10 @@
+# Files made from the original game. They are not part of this repository.
+/web/data/
+/web/assets/
+/web/test/*
+!/web/test/index.html
+!/web/test/test.js
+/re/*
+!/re/*.mjs
+/Audiosurf-*.html
+__pycache__/

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Print decompiled functions without declarations. usage: fn.sh NAME REGEX [BYTES]
+awk -v r="$2" '/^\/\/ ==== /{p=($0~r)} p' "$(dirname "$0")/../re/native/$1.c" | grep -v '^$' | grep -vE '^  (float|int|undefined4|uint|double|A3d_Channel|undefined1|char|bool|float10|ulonglong|undefined8|undefined2|short|ushort|code|void) [^=]*;$|WARNING|^ *(/\* 0x|\?)' | sed 's/(\*\*(code \*\*)(\*(int \*)\([a-zA-Z0-9_]*\) + \(0x[0-9a-f]*\)))/\1->v\2/g;s/(\*\*(code \*\*)(\*\*(int \*\*)(\([a-z]*\) + \(0x[0-9a-f]*\)) + \(0x[0-9a-f]*\)))/\1[\2]->v\3/g;s/A3d_Channel:://g;s/(A3d_Channel \*)//g' | cut -c1-140 | head -c ${3:-14000}
